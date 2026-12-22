@@ -410,5 +410,39 @@ $("add").onclick = async function () {
 
 wishes = []; render(); load();
 </script>
+<style>
+.item{cursor:pointer}
+#det{width:min(92vw,420px);background:#171820;color:#f2eee6;border:1px solid #2a2b35;border-radius:16px;padding:18px;overflow-wrap:anywhere}
+#det::backdrop{background:rgba(0,0,0,.7)}
+#det img{width:100%;max-height:45vh;object-fit:contain}
+#det a{display:block;color:#c8a86a;margin:10px 0}
+</style>
+<dialog id="det"></dialog>
+<script type="module">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+const sb=createClient('https://icyniwvetfstyletfdnl.supabase.co','sb_publishable_XCqrnxt329DQ48FfN4igOg_SdrWbXga');
+const det=document.getElementById('det');
+const add=(tag,text)=>{const n=document.createElement(tag);n.textContent=text||'';det.append(n);return n};
+document.getElementById('items').addEventListener('click',async e=>{
+  const row=e.target.closest('.item');
+  if(!row||e.target.closest('button,a'))return;
+  const {data,error}=await sb.from('wishes').select('title,description,price,link,photo_path,completed,reserved,reserved_by,created_at');
+  if(error){alert(error.message);return}
+  const title=row.querySelector('.title').textContent;
+  const w=data.find(x=>(x.title||'Без названия')===title&&row.textContent.includes(new Date(x.created_at).toLocaleString('ru-RU')));
+  if(!w)return;
+  det.innerHTML='';
+  if(w.photo_path)add('img').src=w.photo_path;
+  add('h2',w.title);
+  if(w.description)add('p',w.description);
+  add('p','Цена: '+(w.price||'не указана'));
+  add('p','Бронь: '+(w.reserved?'забронировано'+(w.reserved_by?' ('+w.reserved_by+')':''):'свободно'));
+  add('p','Статус: '+(w.completed?'исполнено':'ожидает'));
+  if(/^https?:\/\//i.test(w.link||'')){const a=add('a','Открыть ссылку на товар');a.href=w.link;a.target='_blank';a.rel='noopener'}
+  else add('p','Ссылка не указана');
+  add('button','Закрыть').onclick=()=>det.close();
+  det.showModal();
+});
+</script>
 </body>
 </html>
