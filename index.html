@@ -1,6 +1,3 @@
-
-Index
- · HTML
 <!doctype html>
 <html lang="ru">
 <head>
@@ -332,6 +329,86 @@ $("copy").onclick = function () {
 };
 try { if (window.Telegram && Telegram.WebApp) { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } } catch (e) {}
 render();
+</script>
+ <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+var sb = supabase.createClient("https://icyniwvetfstyletfdnl.supabase.co", "sb_publishable_XCqrnxt329DQ48FfN4igOg_SdrWbXga");
+var admin = false, old = {};
+
+function snap() {
+  old = {};
+  wishes.forEach(function (w) { old[w.id] = { done: w.done, reserved: w.reserved }; });
+}
+
+async function load() {
+  var s = await sb.auth.getSession();
+  admin = !!s.data.session;
+  var r = await sb.from("wishes")
+    .select("id,title,price,link,photo_path,completed,reserved,reserved_by")
+    .order("created_at", { ascending: false });
+  if (r.error) { alert("Не удалось загрузить: " + r.error.message); return; }
+  wishes = r.data.map(function (x) {
+    return { id: x.id, text: x.title || "", price: x.price || "", link: x.link || "",
+      photo: x.photo_path || "", done: !!x.completed, reserved: !!x.reserved,
+      reservedBy: x.reserved_by || "" };
+  });
+  snap(); render();
+}
+
+function save() {
+  var jobs = [], now = {};
+  wishes.forEach(function (w) {
+    now[w.id] = 1;
+    var o = old[w.id];
+    if (!o) {
+      var tg = (window.Telegram && Telegram.WebApp.initDataUnsafe.user) || {};
+      jobs.push(sb.from("wishes").insert({ title: w.text, price: w.price, link: w.link,
+        photo_path: w.photo, completed: false,
+        telegram_user_id: String(tg.id || "web"), username: tg.username || null }));
+      return;
+    }
+    if (w.reserved !== o.reserved) jobs.push(w.reserved
+      ? sb.rpc("reserve_wish", { wish_id: w.id, who: w.reservedBy || "" })
+      : sb.rpc("unreserve_wish", { wish_id: w.id }));
+    if (w.done !== o.done) jobs.push(admin
+      ? sb.from("wishes").update({ completed: w.done }).eq("id", w.id)
+      : sb.rpc("complete_wish", { wish_id: w.id }));
+  });
+  Object.keys(old).forEach(function (id) {
+    if (!now[id]) jobs.push(sb.from("wishes").delete().eq("id", id));
+  });
+  snap();
+  Promise.all(jobs).then(function (res) {
+    res.forEach(function (r) {
+      if (r.error) alert("Не сохранилось: " + r.error.message);
+      else if (r.data === false) alert("Действие недоступно. Исполнить можно только забронированный подарок.");
+    });
+    load();
+  });
+  return true;
+}
+
+var css = document.createElement("style");
+document.head.appendChild(css);
+var oldRender = render;
+render = function () {
+  css.textContent = admin ? "" : "#clean,.danger{display:none!important}";
+  oldRender();
+};
+
+$("add").onclick = async function () {
+  if (!admin) {
+    var email = prompt("Email администратора");
+    if (!email) return;
+    var password = prompt("Пароль");
+    var r = await sb.auth.signInWithPassword({ email: email.trim(), password: password || "" });
+    if (r.error) { alert("Не удалось войти: " + r.error.message); return; }
+    admin = true;
+  }
+  add();
+};
+
+wishes = []; render(); load();
 </script>
 </body>
 </html>
