@@ -411,5 +411,15 @@ $("add").onclick = async function () {
 wishes = []; render(); load();
 </script>
   <script>$("add").onclick = add;</script>
+<script>
+$("add").onclick = add;
+sb.auth.getSession().then(async function (s) {
+  if (!s.data.session) {
+    var r = await sb.auth.signInAnonymously();
+    if (r.error) { alert("Не удалось войти: " + r.error.message); return; }
+  }
+  load();
+});
+</script>
 </body>
 </html>
